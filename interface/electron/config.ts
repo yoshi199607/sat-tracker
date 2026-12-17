@@ -1,5 +1,4 @@
-import { app } from 'electron';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TLEEntry } from './tle';
@@ -26,27 +25,11 @@ export interface ConfigData {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-let configPath: string | null = null;
 let cachedConfig: ConfigData | null = null;
 
-/**
- * In development this is interface/config.json. When packaged, the bundled
- * config.json is read-only (AppImage, signed macOS app), so it is copied to the
- * user data directory on first run and that copy is used from then on.
- */
+/** interface/config.json (the app only runs from source, via `npm run dev`). */
 export function getConfigPath(): string {
-  if (configPath) return configPath;
-
-  if (!app.isPackaged) {
-    configPath = path.join(__dirname, '../config.json');
-  } else {
-    configPath = path.join(app.getPath('userData'), 'config.json');
-    if (!existsSync(configPath)) {
-      mkdirSync(path.dirname(configPath), { recursive: true });
-      copyFileSync(path.join(process.resourcesPath, 'config.json'), configPath);
-    }
-  }
-  return configPath;
+  return path.join(__dirname, '../config.json');
 }
 
 /**

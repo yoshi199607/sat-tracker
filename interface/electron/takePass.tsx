@@ -1,7 +1,6 @@
 import { broadcastPassesChanged } from './main';
 import { readConfigs } from './config';
 import { upcomingPasses, PassInfo } from './findPasses';
-import { moveMotors } from './serialControl';
 import { currentTime, getTimeSpeed } from './timeUtils';
 import { getSatellites } from './satelliteManager';
 import { noradId, TLEEntry } from './tle';
@@ -93,12 +92,8 @@ async function takePass(passInfo: PassInfo) {
     let azimuthOffset = initialAz >= 180 ? -360 : 0;
     let previousRawAz: number | null = null;
 
-    // Move motors to initial position (1 min before AOS)
+    // Pointing at AOS (logged 1 min before AOS)
     const initialAzAdjusted = initialAz + azimuthOffset;
-    moveMotors({
-        az: Math.round(initialAzAdjusted * 10) / 10,
-        el: Math.round(Math.max(0, initialEl) * 10) / 10
-    });
     console.log(`Positioning for AOS: Az=${initialAzAdjusted.toFixed(1)}° El=${initialEl.toFixed(1)}°`);
 
     // Track the satellite every second until LOS
@@ -109,7 +104,6 @@ async function takePass(passInfo: PassInfo) {
         if (now >= passInfo.los) {
             console.log(`\n Pass complete: ${passInfo.satName}\n`);
             stopTracking();
-            moveMotors({ az: 0, el: 30 });
             broadcastPassesChanged()
             scheduleNextPass(); // Schedule the next pass
             return;
@@ -143,12 +137,6 @@ async function takePass(passInfo: PassInfo) {
 
         adjustedAz = rawAz + azimuthOffset;
         previousRawAz = rawAz;
-
-        // Move motors to point at satellite (never below the horizon)
-        moveMotors({
-            az: Math.round(adjustedAz * 100) / 100,
-            el: Math.round(Math.max(0, el) * 100) / 100
-        });
 
         console.log(`[${now.toISOString()}] ${passInfo.satName}: Az=${adjustedAz.toFixed(1)}  El=${el.toFixed(1)} \r`);
     }, 200); // Update period

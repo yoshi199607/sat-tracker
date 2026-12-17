@@ -2,7 +2,6 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { connectSerial, disconnectSerial, listSerialPorts } from './serialControl';
 import { upcomingPasses } from './findPasses';
 import { isTracking, scheduleNextPass } from './takePass';
 import { currentTime } from './timeUtils';
@@ -99,12 +98,6 @@ app.whenReady().then(() => {
     const passes = await upcomingPasses(satellites);
     return passes;
   });
-  ipcMain.handle('list-serial-ports', listSerialPorts);
-  ipcMain.on('serial-changed', (event, status) => {
-    win?.webContents.send('serial-changed', status);
-  });
-  ipcMain.handle('connect-serial', connectSerial);
-  ipcMain.handle('disconnect-serial', disconnectSerial);
   ipcMain.handle('schedule-next-pass', scheduleNextPass);
   ipcMain.handle('get-current-time', () => {
     return currentTime().toISO();

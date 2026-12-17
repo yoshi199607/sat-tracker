@@ -1,18 +1,16 @@
 import { Modal, Paper, Button } from '@mui/material'
 import React, { useEffect, useState } from 'react'
 import { noradId, TLEEntry } from '../../../electron/tle'
-import SerialPortSelect from './SerialPortSelect'
 import SatCard from './SatCard'
 import AddSatellite from './AddSatellite'
 import { useRefetchTLEs } from './useRefetchTLEs'
 
 type Props = {
-    isSerialConnected: boolean
     isSettingsOpen: boolean
     setIsSettingsOpen: React.Dispatch<React.SetStateAction<boolean>>
 }
 
-const Settings = ({ isSerialConnected, isSettingsOpen, setIsSettingsOpen }: Props) => {
+const Settings = ({ isSettingsOpen, setIsSettingsOpen }: Props) => {
     const [tleStrings, setTleStrings] = useState<TLEEntry[]>([])
 
     const loadConfig = () => {
@@ -42,7 +40,6 @@ const Settings = ({ isSerialConnected, isSettingsOpen, setIsSettingsOpen }: Prop
                 padding: "30px",
             }}>
                 <h2>Settings</h2>
-                <SerialPortSelect isSerialConnected={isSerialConnected} />
                 <AddSatellite onSatelliteAdded={loadConfig} />
                 <div className='mt-4 mb-2'>
                     <div className='flex justify-between items-center'>

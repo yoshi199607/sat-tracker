@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import './App.css'
 import Settings from './components/Settings/Settings'
 import { IconButton } from '@mui/material'
@@ -7,14 +7,7 @@ import Map from './components/Map/Map'
 import SettingsIcon from '@mui/icons-material/Settings';
 
 function App() {
-  const [isSerialConnected, setIsSerialConnected] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-
-  useEffect(() => {
-    return window.ipcRenderer.on("serial-changed", (_event, status) => {
-      setIsSerialConnected(status)
-    })
-  }, [])
 
   return (
     <div className="flex h-lvh w-lvw overflow-hidden">
@@ -25,7 +18,6 @@ function App() {
       <Map />
       {
         isSettingsOpen ? <Settings
-          isSerialConnected={isSerialConnected}
           isSettingsOpen={isSettingsOpen}
           setIsSettingsOpen={setIsSettingsOpen} /> : null
       }

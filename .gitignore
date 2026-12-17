@@ -25,3 +25,5 @@ dist-ssr
 
 dist-electron
 CLAUDE.md
+# Temp file written while saving config.json
+*.tmp

@@ -1,87 +1,142 @@
 # Satellite Tracker
 
-A real-time satellite tracking application built with Electron, React, and bundled using Vite. This application visualizes satellite positions on a 3D globe, calculates upcoming passes, and controls physical motors to automatically point an antenna at tracked satellites.
+A desktop app that shows satellites on a 3D globe in real time, predicts when they pass over your ground station, and follows each pass, logging where an antenna would point.
 
-![Satellite Tracker Interface](screenshot.png)
+It comes set up with the YAM satellites (YAM-3, YAM-5 to YAM-17) and a ground station in Montreal. You can change both.
 
+![Satellite Tracker: upcoming passes, 3D globe and pass profile](docs/screenshot.png)
 
-## Interface setup
-### Prerequisites
+## Features
 
-- Node.js (I'm using v22)
-- npm or yarn
+- **3D globe** with day and night shading and the last 20 minutes of each satellite's track. Click a satellite name for its live position, altitude and speed.
+- **Upcoming passes** for the next 24 hours, with countdowns to rise (AOS) and set (LOS).
+- **Pass profile**: a sky plot of the next pass as seen from your station.
+- **Automatic tracking**: from one minute before each pass until it sets, the app logs azimuth and elevation 5 times a second in the terminal.
+- **Satellite management**: add or remove satellites by NORAD ID and refresh their orbit data from [CelesTrak](https://celestrak.org/).
+- **Simulated time** for testing passes without waiting for them.
 
-1. Clone the repository
-2. Install dependencies in /interface: `npm install`
-3. Configure your location: Edit `config.json` to set your ground station coordinates
-4. For testing you can also choose a custom start timestamp and run speed in `config.json` (useful for testing passes without having to wait)
-5. Start the development server with hot reload: `npm run dev`
+## Quick start
 
-## Hardware setup
-### Prerequisites
+You need **git** and **Node.js 22.12 or later**. See [REQUIREMENTS.md](REQUIREMENTS.md) for the full list.
 
-- 3D printer
-- 28byj-48 5V stepper motor with driver (x2)
-- Arduino uno
-- Limit switch
-- Arduino IDE
+1. **Install Node.js 22** if you don't have it (`node -v` to check). On macOS with [Homebrew](https://brew.sh):
 
-1. Print and assemble antenna
-2. Connect the motor pins to the Arduino, azimuth motor on pins 4,5,6,7 and elevation motor on pins 8,9,10,11
-3. Connect limit switch to pin 12
-4. Verify connections, change `sat_tracker_arduino/sat_tracker_arduino.ino` if needed
-5. Install AccelStepper in your Arduino IDE
-6. Compile and upload `sat_tracker_arduino/sat_tracker_arduino.ino`
-7. Antenna should attempt to home on start up
+   ```bash
+   brew install node@22
+   echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zshrc
+   source ~/.zshrc
+   ```
+
+   Or use [nvm](https://github.com/nvm-sh/nvm): run `nvm install` inside `interface/`, which reads [.nvmrc](interface/.nvmrc).
+
+2. **Clone and install**:
+
+   ```bash
+   git clone https://github.com/yoshi199607/sat-tracker.git
+   cd sat-tracker/interface
+   npm ci
+   ```
+
+3. **Start the app**:
+
+   ```bash
+   npm run dev
+   ```
+
+   The app window opens. The terminal shows the next scheduled pass and, during a pass, the pointing angles.
+
+4. **Refresh the orbit data.** Open **Settings** (gear icon, top right) and click **Refetch TLE**. Orbit data (TLEs) is only accurate for a few days, so do this every time you haven't used the app for a while.
+
+To stop the app, close the window or press `Ctrl+C` in the terminal.
 
 ## Configuration
 
-The application is configured via [interface/config.json](interface/config.json). It is read once at startup, so restart the app after editing it. Satellites added, removed or refreshed from the Settings panel are saved back to it immediately.
-
-In a packaged build, `config.json` is copied on first run to the app's user data directory (e.g. `~/.config/Satellite Tracker/` on Linux, `~/Library/Application Support/Satellite Tracker/` on macOS), and that copy is the one to edit.
+Settings live in [interface/config.json](interface/config.json). The app reads the file once at startup, so restart it after editing. Adding, removing or refreshing satellites in the app saves straight back to this file.
 
 ```json
 {
-  "time": {
-    "useSimulatedTime": false,
-    "simulatedStartDate": "2025-01-15T12:00:00Z",
-    "simulatedTimeSpeed": 2.5
-  },
-  "station": {
-    "name": "Ground Station",
-    "lat": 40.7128,
-    "lon": -74.0060,
-    "height": 10,
-    "minElevation": 5
-  },
-  "satTLEs": [
-    {
-      "name": "ISS (ZARYA)",
-      "line1": "1 25544U 98067A   ...",
-      "line2": "2 25544  51.6416 ..."
-    }
-  ]
+    "time": {
+        "useSimulatedTime": false,
+        "simulatedStartDate": "2026-01-02T04:30:00.000Z",
+        "simulatedTimeSpeed": 2.5
+    },
+    "station": {
+        "name": "Montreal",
+        "lat": 45.5017,
+        "lon": -73.5673,
+        "height": 30,
+        "minElevation": 5
+    },
+    "satTLEs": [
+        {
+            "name": "YAM-3",
+            "line1": "1 48915U ...",
+            "line2": "2 48915 ..."
+        }
+    ]
 }
 ```
 
-### Configuration Options
+**Ground station (`station`)**
+- `name`: label shown on the globe
+- `lat`, `lon`: latitude and longitude in degrees (west and south are negative)
+- `height`: height above sea level in metres
+- `minElevation`: passes that never rise above this many degrees are hidden
 
-**Time Settings:**
-- `useSimulatedTime`: Set to `true` for simulated time, `false` for real-time
-- `simulatedStartDate`: Starting datetime for simulation (ISO format)
-- `simulatedTimeSpeed`: Time multiplier (e.g., 2.5 = 2.5x faster than real-time)
+**Time (`time`)**
+- `useSimulatedTime`: `false` for the real clock, `true` for simulated time
+- `simulatedStartDate`: where the simulated clock starts (ISO 8601, UTC)
+- `simulatedTimeSpeed`: how fast it runs (`2.5` is 2.5× real time)
 
-**Ground Station:**
-- `name`: Station name
-- `lat`: Latitude in degrees
-- `lon`: Longitude in degrees
-- `height`: Elevation above sea level in meters
-- `minElevation`: Minimum elevation angle in degrees for passes to be displayed
+**Satellites (`satTLEs`)**: each entry is a name plus the two TLE lines. The easiest way to manage them is in the app: **Settings → Add Satellite** takes a NORAD catalog ID (for example `25544` for the ISS) and fetches the TLE from CelesTrak.
 
-**Satellite TLEs:**
-- Array of satellites with Two-Line Element (TLE) data
-- Get TLEs from [CelesTrak](https://celestrak.org/)
+### Testing with simulated time
 
-## Author
+To watch a full pass without waiting:
 
-Alex Chang - alexyuchang229@gmail.com
+1. Note a pass's AOS time in the Upcoming Passes list.
+2. Close the app. In `config.json`, set `useSimulatedTime` to `true` and `simulatedStartDate` to about two minutes before that AOS.
+3. Run `npm run dev` again and watch the terminal and the pass profile.
+4. Set `useSimulatedTime` back to `false` when you're done.
+
+Keep `simulatedStartDate` within a few days of the TLE dates, or the predictions won't be accurate.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `node: command not found` after `brew install node@22` | Homebrew doesn't put `node@22` on your PATH. Run the `echo … >> ~/.zshrc` and `source ~/.zshrc` lines from step 1. |
+| `npm ci` fails while downloading Electron | A proxy or firewall is blocking GitHub downloads. Set `ELECTRON_MIRROR` to an allowed mirror and retry. |
+| Pass times look wrong, or satellites are in odd places | The orbit data is stale. Click **Refetch TLE** in Settings. |
+| Refetch TLE or Add Satellite fails | `celestrak.org` isn't reachable from your network, or CelesTrak is temporarily limiting requests. Wait a few minutes and try again. CelesTrak updates its data every few hours, so there's no need to refresh more often. |
+| "No upcoming passes" | No satellite rises above `minElevation` in the next 24 hours. Lower it or add satellites. |
+
+## Project structure
+
+```
+interface/
+├── config.json            Station, time and satellite settings
+├── electron/              Main process (Node)
+│   ├── main.ts            Window and IPC handlers
+│   ├── findPasses.tsx     24-hour pass prediction
+│   ├── takePass.tsx       Pass scheduling and tracking
+│   ├── satelliteManager.ts  CelesTrak fetch, add/remove satellites
+│   ├── config.ts          Reads and saves config.json
+│   └── timeUtils.ts       Real or simulated clock
+└── src/                   User interface (React)
+    ├── components/Map/    Globe, sky plot, clock
+    ├── components/Settings/  Settings panel
+    └── components/        Upcoming passes side panel
+```
+
+Other scripts, run from `interface/`:
+- `npm run build`: compiles the app into `dist/` and `dist-electron/` (no installer)
+- `npm run lint`: runs ESLint
+
+## Credits
+
+Based on [Sat-tracker-Pi](https://github.com/alexchang0229/Sat-tracker-Pi) by Alex Chang (alexyuchang229@gmail.com), which also drives a 3D-printed antenna on two stepper motors through an Arduino. This version removes the hardware, serial and installer parts and runs as a desktop app only.
+
+The original project doesn't include a license.
+
+This is a personal project, not affiliated with or endorsed by Loft Orbital.
