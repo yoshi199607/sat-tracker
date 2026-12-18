@@ -83,7 +83,7 @@ const SatelliteInspector = ({ sat, station, passes, follow, onToggleFollow, onCl
     );
 
     return (
-        <aside className="absolute top-[72px] right-4 bottom-4 z-20 flex w-[384px] flex-col overflow-hidden rounded-xl border border-white/10 bg-[#11141b]/90 text-[13px] text-gray-200 shadow-2xl backdrop-blur-md">
+        <aside className="absolute top-4 right-4 bottom-4 z-20 flex w-[384px] flex-col overflow-hidden rounded-xl border border-white/10 bg-[#11141b]/90 text-[13px] text-gray-200 shadow-2xl backdrop-blur-md">
             {header}
             {!snap ? (
                 <div className="px-4 pb-4 text-gray-400">SGP4 could not propagate this TLE to the current time (decayed or invalid elements). Try Refetch TLE in Settings.</div>

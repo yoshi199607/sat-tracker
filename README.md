@@ -61,6 +61,7 @@ To stop the app, close the window or press `Ctrl+C` in the terminal.
 - Drag to rotate, scroll to zoom. Hover a satellite for its altitude and illumination.
 - Click a satellite or a pass to open the inspector. **Esc** closes it.
 - **F** (or the target icon in the inspector) makes the camera follow the selected satellite.
+- **P** (or the panel button in the bottom-left corner) hides or shows the passes panel. While it's hidden, a tab at the top left shows the next pass and reopens the panel. Settings is the gear next to it.
 
 The inspector computes everything from the TLE: the attitude values are the reference for a nadir-pointing spacecraft, not telemetry. Frames: SGP4 output is TEME; J2000 values use IAU-76 precession (nutation, under 0.01°, is neglected). LVLH is X ram, Y −orbit normal, Z nadir, and quaternions are scalar-last.
 

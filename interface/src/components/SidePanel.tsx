@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { IconButton, Tooltip } from '@mui/material'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import UpcomingPasses from './UpcomingPasses'
 import PolarPlot from './Map/PolarPlot'
 import type { PassInfo } from '../../electron/findPasses'
@@ -14,9 +16,10 @@ type Props = {
     station: Station | null
     selectedId: string | null
     onSelect: (satId: string) => void
+    onCollapse: () => void
 }
 
-const SidePanel = ({ passes, satellites, station, selectedId, onSelect }: Props) => {
+const SidePanel = ({ passes, satellites, station, selectedId, onSelect, onCollapse }: Props) => {
     const currentTime = useCurrentTime()
     const nowMs = currentTime.toMillis()
 
@@ -33,7 +36,14 @@ const SidePanel = ({ passes, satellites, station, selectedId, onSelect }: Props)
     return (
         <aside className='flex flex-col h-full w-[330px] shrink-0 text-white bg-[#1e1e1e] border-r border-white/10 z-10'>
             <section className='flex flex-col flex-1 min-h-0 p-4 pb-2'>
-                <h2 className='text-xl font-medium mb-2'>Upcoming Passes</h2>
+                <div className='flex items-center justify-between mb-2'>
+                    <h2 className='text-xl font-medium'>Upcoming Passes</h2>
+                    <Tooltip title="Hide panel (P)" placement="right">
+                        <IconButton size="small" onClick={onCollapse} aria-label="Hide passes panel" sx={{ color: 'rgba(255,255,255,0.55)', mr: -0.5 }}>
+                            <ChevronLeftIcon />
+                        </IconButton>
+                    </Tooltip>
+                </div>
                 <UpcomingPasses passes={upcoming} selectedId={selectedId} onSelect={onSelect} />
             </section>
             <section className='p-4 pt-2 border-t border-white/10'>

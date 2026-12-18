@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
 import { ShaderMaterial, TextureLoader, Vector3 } from "three";
 import useResizeMap from "./useResizeMap";
@@ -51,9 +51,11 @@ type Props = {
     selectedId: string | null;
     follow: boolean;
     onSelect: (id: string) => void;
+    /** Overlays positioned over the globe area (toolbar, panel tab). */
+    children?: ReactNode;
 };
 
-const WorldMap: React.FC<Props> = ({ satellites, station, selectedId, follow, onSelect }) => {
+const WorldMap: React.FC<Props> = ({ satellites, station, selectedId, follow, onSelect, children }) => {
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
     const globeContainerRef = useRef<HTMLDivElement | null>(null);
     const { width, height } = useResizeMap({ globeContainerRef });
@@ -124,6 +126,7 @@ const WorldMap: React.FC<Props> = ({ satellites, station, selectedId, follow, on
                 </div>
             )}
             <TimeDisplay />
+            {children}
         </div>
     );
 };
