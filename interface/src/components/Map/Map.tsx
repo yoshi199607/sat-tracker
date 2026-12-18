@@ -1,166 +1,128 @@
-import React, { useRef, useEffect, useState, useCallback } from "react";
-import Globe, { GlobeMethods } from "react-globe.gl";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Globe, { type GlobeMethods } from "react-globe.gl";
+import { ShaderMaterial, TextureLoader, Vector3 } from "three";
 import useResizeMap from "./useResizeMap";
-import useMapSatellites from "./useMapSatellites";
 import TimeDisplay from "./TimeDisplay";
-import { useCurrentTime } from "../../hooks/useCurrentTime";
-import { TextureLoader, ShaderMaterial, Vector2 } from "three";
+import { useCurrentTime, useNowGetter } from "../../hooks/useCurrentTime";
+import { useOrbitPaths, type PathDatum } from "./useOrbitPaths";
+import { useSatelliteLayer, type LayerDatum } from "./useSatelliteLayer";
+import type { Station } from "../../lib/astro";
+import type { SatEntry } from "../../lib/types";
 
-// Custom shader: Blends night and day images to simulate day/night cycle
+// Blends the day and night images by the sun direction, in world space. The animation
+// loop sets sunDirection from the same solar model the eclipse calculations use.
 const dayNightShader = {
     vertexShader: `
-      varying vec3 vNormal;
+      varying vec3 vWorldNormal;
       varying vec2 vUv;
       void main() {
-        vNormal = normalize(normalMatrix * normal);
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
-      #define PI 3.141592653589793
       uniform sampler2D dayTexture;
       uniform sampler2D nightTexture;
-      uniform vec2 sunPosition;
-      uniform vec2 globeRotation;
-      varying vec3 vNormal;
+      uniform vec3 sunDirection;
+      varying vec3 vWorldNormal;
       varying vec2 vUv;
-
-      float toRad(in float a) {
-        return a * PI / 180.0;
-      }
-
-      vec3 Polar2Cartesian(in vec2 c) { // [lng, lat]
-        float theta = toRad(90.0 - c.x);
-        float phi = toRad(90.0 - c.y);
-        return vec3( // x,y,z
-          sin(phi) * cos(theta),
-          cos(phi),
-          sin(phi) * sin(theta)
-        );
-      }
-
       void main() {
-        float invLon = toRad(globeRotation.x);
-        float invLat = -toRad(globeRotation.y);
-        mat3 rotX = mat3(
-          1, 0, 0,
-          0, cos(invLat), -sin(invLat),
-          0, sin(invLat), cos(invLat)
-        );
-        mat3 rotY = mat3(
-          cos(invLon), 0, sin(invLon),
-          0, 1, 0,
-          -sin(invLon), 0, cos(invLon)
-        );
-        vec3 rotatedSunDirection = rotX * rotY * Polar2Cartesian(sunPosition);
-        float intensity = dot(normalize(vNormal), normalize(rotatedSunDirection));
+        float intensity = dot(normalize(vWorldNormal), normalize(sunDirection));
         vec4 dayColor = texture2D(dayTexture, vUv);
         vec4 nightColor = texture2D(nightTexture, vUv);
-        float blendFactor = smoothstep(-0.1, 0.1, intensity);
-        gl_FragColor = mix(nightColor, dayColor, blendFactor);
+        gl_FragColor = mix(nightColor, dayColor, smoothstep(-0.1, 0.1, intensity));
       }
-    `
+    `,
 };
 
-// Calculate sun position using solar calculations
-function sunPosAt(dt: Date): [number, number] {
-    const day = new Date(+dt).setUTCHours(0, 0, 0, 0);
+// Path accessors live outside the component so the globe doesn't rebuild paths on every render
+const pathLat = (p: object) => (p as number[])[0];
+const pathLng = (p: object) => (p as number[])[1];
+const pathAlt = (p: object) => (p as number[])[2];
+const pathColor = (d: object) => (d as PathDatum).color;
+const pathStroke = (d: object) => (d as PathDatum).stroke;
+const pathDashLength = (d: object) => ((d as PathDatum).dashed ? 0.006 : 1);
+const pathDashGap = (d: object) => ((d as PathDatum).dashed ? 0.005 : 0);
 
-    // Simplified solar calculation
-    const dayOfYear = Math.floor((dt.getTime() - new Date(dt.getFullYear(), 0, 0).getTime()) / 86400000);
+type Props = {
+    satellites: SatEntry[];
+    station: Station | null;
+    selectedId: string | null;
+    follow: boolean;
+    onSelect: (id: string) => void;
+};
 
-    // Mean anomaly
-    const meanAnomaly = (2 * Math.PI / 365) * (dayOfYear - 81);
-
-    // Equation of time approximation (in minutes)
-    const equationOfTime = 9.87 * Math.sin(2 * meanAnomaly) - 7.53 * Math.cos(meanAnomaly) - 1.5 * Math.sin(meanAnomaly);
-
-    // Solar declination
-    const declination = 23.45 * Math.sin((2 * Math.PI / 365) * (dayOfYear - 81));
-
-    // Solar longitude
-    const longitude = (day - dt.getTime()) / 864e5 * 360 - 180 - equationOfTime / 4;
-
-    return [longitude, declination];
-}
-
-const WorldMap: React.FC = () => {
+const WorldMap: React.FC<Props> = ({ satellites, station, selectedId, follow, onSelect }) => {
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
     const globeContainerRef = useRef<HTMLDivElement | null>(null);
-
     const { width, height } = useResizeMap({ globeContainerRef });
-    const { pathProps, satLabelProps } = useMapSatellites();
-    const currentTime = useCurrentTime();
-
-    const [config, setConfig] = useState<any>(null);
+    const now = useCurrentTime();
+    const getNow = useNowGetter();
     const [globeMaterial, setGlobeMaterial] = useState<ShaderMaterial | undefined>();
+    const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-    // Load textures and create shader material
     useEffect(() => {
         Promise.all([
             new TextureLoader().loadAsync('./earth-day.jpg'),
-            new TextureLoader().loadAsync('./earth-night.jpg')
+            new TextureLoader().loadAsync('./earth-night.jpg'),
         ]).then(([dayTexture, nightTexture]) => {
             setGlobeMaterial(new ShaderMaterial({
                 uniforms: {
                     dayTexture: { value: dayTexture },
                     nightTexture: { value: nightTexture },
-                    sunPosition: { value: new Vector2() },
-                    globeRotation: { value: new Vector2() }
+                    sunDirection: { value: new Vector3(0, 0, 1) },
                 },
                 vertexShader: dayNightShader.vertexShader,
-                fragmentShader: dayNightShader.fragmentShader
+                fragmentShader: dayNightShader.fragmentShader,
             }));
         });
     }, []);
 
-    // Update sun position based on current time
-    useEffect(() => {
-        if (globeMaterial) {
-            const sunPos = sunPosAt(currentTime.toJSDate());
-            globeMaterial.uniforms.sunPosition.value.set(sunPos[0], sunPos[1]);
-        }
-    }, [currentTime, globeMaterial]);
+    const paths = useOrbitPaths(satellites, selectedId, station, now);
+    const layer = useSatelliteLayer({ globeRef, satellites, station, selectedId, hoveredId, follow, getNow, globeMaterial });
 
-    // Fetch config (for the station label)
-    useEffect(() => {
-        window.ipcRenderer.invoke('get-config').then((cfg) => {
-            setConfig(cfg);
-        });
+    const handleClick = useCallback((d: object) => {
+        const datum = d as LayerDatum;
+        if (datum.kind === 'sat') onSelect(datum.id);
+    }, [onSelect]);
+
+    const handleHover = useCallback((d: object | null) => {
+        const datum = d as LayerDatum | null;
+        setHoveredId(datum?.kind === 'sat' ? datum.id : null);
     }, []);
 
-    const stationLabels = config
-        ? [{ lat: config.station.lat, lng: config.station.lon, label: config.station.name }]
-        : [];
-
-    // Update globe rotation on zoom
-    const handleZoom = useCallback(({ lat, lng }: { lat: number, lng: number }) => {
-        if (globeMaterial) {
-            globeMaterial.uniforms.globeRotation.value.set(lng, lat);
-        }
-    }, [globeMaterial]);
-
     return (
-        <div
-            ref={globeContainerRef}
-            className="relative h-full flex-1 min-w-0 overflow-hidden"
-        >
+        <div ref={globeContainerRef} className="relative h-full flex-1 min-w-0 overflow-hidden">
             <Globe
                 ref={globeRef}
-                {...pathProps}
-                {...satLabelProps}
-                labelsData={stationLabels}
-                labelsTransitionDuration={0}
-                globeMaterial={globeMaterial}
-                backgroundImageUrl="./night-sky.png"
-                labelText="label"
-                labelSize={1.7}
-                labelDotRadius={0.4}
                 width={width}
                 height={height}
-                onZoom={handleZoom}
+                globeMaterial={globeMaterial}
+                backgroundImageUrl="./night-sky.png"
+                pathsData={paths}
+                pathPoints="points"
+                pathPointLat={pathLat}
+                pathPointLng={pathLng}
+                pathPointAlt={pathAlt}
+                pathColor={pathColor}
+                pathStroke={pathStroke}
+                pathDashLength={pathDashLength}
+                pathDashGap={pathDashGap}
+                pathTransitionDuration={0}
+                customLayerData={layer.data}
+                customThreeObject={layer.createObject}
+                customThreeObjectUpdate={layer.updateObject}
+                customLayerLabel={layer.tooltip}
+                onCustomLayerClick={handleClick}
+                onCustomLayerHover={handleHover}
+                pointerEventsFilter={layer.pointerFilter}
             />
+            {!selectedId && satellites.length > 0 && (
+                <div className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1.5 text-sm text-gray-300 backdrop-blur">
+                    Click a satellite for ADCS details
+                </div>
+            )}
             <TimeDisplay />
         </div>
     );

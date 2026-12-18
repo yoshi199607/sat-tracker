@@ -8,9 +8,16 @@ It comes set up with the YAM satellites (YAM-3, YAM-5 to YAM-17) and a ground st
 
 ## Features
 
-- **3D globe** with day and night shading and the last 20 minutes of each satellite's track. Click a satellite name for its live position, altitude and speed.
-- **Upcoming passes** for the next 24 hours, with countdowns to rise (AOS) and set (LOS).
-- **Pass profile**: a sky plot of the next pass as seen from your station.
+- **3D globe** with day and night shading and a 3D model of each satellite, posed nadir-pointing in its orbit frame, lit by the real sun direction and darkened in eclipse.
+- **Satellite inspector**: click a satellite (or one of its passes) for an ADCS quick reference that updates every second:
+  - reference attitude: quaternion J2000 → LVLH, LVLH angular rate, sun vector and magnetic field (dipole model) in LVLH, direction and off-nadir angle to the station
+  - sun and eclipse: illumination state, β angle, next eclipse entry or exit, eclipse duration, sunlit fraction, LTAN, and a two-orbit timeline of eclipses and station passes
+  - orbit: SGP4 mean elements, period, apogee and perigee, node drift against sun-synchronous, ground-track heading
+  - J2000 state vector, ground speed, altitude rate, range and range rate from the station, next passes, TLE age
+  - copy buttons on every vector and on the TLE
+- **On the globe for the selected satellite**: its full orbit, ground track, coverage footprint, body axes, sun vector, and the line of sight to the station when it is in view.
+- **Upcoming passes** for the next 24 hours, with countdowns to rise (AOS) and set (LOS). Click a row to select that satellite.
+- **Pass profile**: a sky plot of the next pass of the selected satellite (or of any satellite) as seen from your station.
 - **Automatic tracking**: from one minute before each pass until it sets, the app logs azimuth and elevation 5 times a second in the terminal.
 - **Satellite management**: add or remove satellites by NORAD ID and refresh their orbit data from [CelesTrak](https://celestrak.org/).
 - **Simulated time** for testing passes without waiting for them.
@@ -48,6 +55,14 @@ You need **git** and **Node.js 22.12 or later**. See [REQUIREMENTS.md](REQUIREME
 4. **Refresh the orbit data.** Open **Settings** (gear icon, top right) and click **Refetch TLE**. Orbit data (TLEs) is only accurate for a few days, so do this every time you haven't used the app for a while.
 
 To stop the app, close the window or press `Ctrl+C` in the terminal.
+
+### Using the globe
+
+- Drag to rotate, scroll to zoom. Hover a satellite for its altitude and illumination.
+- Click a satellite or a pass to open the inspector. **Esc** closes it.
+- **F** (or the target icon in the inspector) makes the camera follow the selected satellite.
+
+The inspector computes everything from the TLE: the attitude values are the reference for a nadir-pointing spacecraft, not telemetry. Frames: SGP4 output is TEME; J2000 values use IAU-76 precession (nutation, under 0.01°, is neglected). LVLH is X ram, Y −orbit normal, Z nadir, and quaternions are scalar-last.
 
 ## Configuration
 
@@ -124,7 +139,10 @@ interface/
 │   ├── config.ts          Reads and saves config.json
 │   └── timeUtils.ts       Real or simulated clock
 └── src/                   User interface (React)
-    ├── components/Map/    Globe, sky plot, clock
+    ├── lib/astro.ts       Orbit, sun, eclipse, frame and magnetic-field maths
+    ├── lib/satelliteModel.ts  3D spacecraft and station marker
+    ├── components/Map/    Globe, 3D satellite layer, orbit paths, sky plot, clock
+    ├── components/Inspector/  Satellite inspector panel
     ├── components/Settings/  Settings panel
     └── components/        Upcoming passes side panel
 ```

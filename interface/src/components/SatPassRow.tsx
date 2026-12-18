@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
-import { PassInfo } from '../../electron/findPasses';
+import type { PassInfo } from '../../electron/findPasses';
 import { DateTime, Duration } from 'luxon';
+import { useCurrentTime } from '../hooks/useCurrentTime';
 
 type Props = {
     satPass: PassInfo
     showCountdown?: boolean
+    selected?: boolean
+    onSelect?: (satId: string) => void
 }
 
-
+/** Countdown to a future time ("-hh:mm:ss"), or time elapsed since a past one. */
 function formatDuration(duration: Duration, pattern: string): string {
     if (duration.valueOf() < 0) {
         return duration.negate().toFormat(pattern)
@@ -16,57 +18,26 @@ function formatDuration(duration: Duration, pattern: string): string {
     }
 }
 
-const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
-    const [aosCountdown, setAosCountdown] = useState<string>('');
-    const [losCountdown, setLosCountdown] = useState<string>('');
-    const [isActive, setIsActive] = useState<boolean>(false);
-
-    useEffect(() => {
-        if (!showCountdown) return;
-
-        const updateCountdowns = async (): Promise<void> => {
-            const timeStr = await window.ipcRenderer.invoke('get-current-time');
-            const now = DateTime.fromISO(timeStr);
-
-
-            const aosTime = DateTime.fromJSDate(new Date(satPass.aos), { zone: 'utc' });
-            const losTime = DateTime.fromJSDate(new Date(satPass.los), { zone: 'utc' });
-
-            // Check if pass is currently active
-            const active = now >= aosTime && now <= losTime;
-            setIsActive(active);
-
-            // Calculate AOS countdown
-            const aosDiff = aosTime.diff(now);
-            setAosCountdown(formatDuration(aosDiff, "hh:mm:ss"));
-
-            // Calculate LOS countdown
-            const losDiff = losTime.diff(now);
-            setLosCountdown(formatDuration(losDiff, "hh:mm:ss"));
-        };
-
-        updateCountdowns();
-        const interval = setInterval(updateCountdowns, 1000);
-
-        return () => clearInterval(interval);
-    }, [satPass, showCountdown]);
-
+const SatPassRow = ({ satPass, showCountdown = false, selected = false, onSelect }: Props) => {
+    const now = useCurrentTime();
     const aosTime = DateTime.fromJSDate(new Date(satPass.aos), { zone: 'utc' });
     const losTime = DateTime.fromJSDate(new Date(satPass.los), { zone: 'utc' });
-
-    const aosStr = aosTime.toFormat('HH:mm:ss');
-    const losStr = losTime.toFormat('HH:mm:ss');
+    const isActive = now >= aosTime && now <= losTime;
 
     return (
-        <tr className={isActive ? 'animate-pulse-slow' : ''}>
-            <td>{satPass.satName}</td>
+        <tr
+            onClick={() => onSelect?.(satPass.satId)}
+            title={`Show ${satPass.satName}`}
+            className={`cursor-pointer transition-colors hover:bg-white/[0.06] ${isActive ? 'animate-pulse-slow' : ''} ${selected ? 'bg-sky-400/[0.12]' : ''}`}
+        >
+            <td className={`pl-1.5 ${selected ? 'border-l-2 border-sky-400 text-sky-200' : 'border-l-2 border-transparent'}`}>{satPass.satName}</td>
             <td className="text-center">
-                <div>{aosStr}</div>
-                {showCountdown && <div className="text-sm text-gray-400">{aosCountdown}</div>}
+                <div>{aosTime.toFormat('HH:mm:ss')}</div>
+                {showCountdown && <div className="text-sm text-gray-400">{formatDuration(aosTime.diff(now), "hh:mm:ss")}</div>}
             </td>
             <td className="text-center">
-                <div>{losStr}</div>
-                {showCountdown && <div className="text-sm text-gray-400">{losCountdown}</div>}
+                <div>{losTime.toFormat('HH:mm:ss')}</div>
+                {showCountdown && <div className="text-sm text-gray-400">{formatDuration(losTime.diff(now), "hh:mm:ss")}</div>}
             </td>
         </tr>
     )

@@ -1,5 +1,4 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { upcomingPasses } from './findPasses';
@@ -8,7 +7,6 @@ import { currentTime } from './timeUtils';
 import { readConfigs, saveConfig } from './config';
 import { addSatellite, getSatellites, updateAllTLEs, deleteSatellite } from './satelliteManager';
 
-const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 process.env.APP_ROOT = path.join(__dirname, '..');
