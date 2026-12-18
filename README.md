@@ -4,7 +4,7 @@ A desktop app that shows satellites on a 3D globe in real time, predicts when th
 
 It comes set up with the YAM satellites (YAM-3, YAM-5 to YAM-17) and a ground station in Montreal. You can change both.
 
-![Satellite Tracker: upcoming passes, 3D globe and pass profile](docs/screenshot.png)
+![Satellite Tracker: YAM-6 selected on the 3D globe, with its orbit, ground track and coverage footprint, the ADCS inspector, upcoming passes and pass profile](docs/screenshot.png)
 
 ## Features
 
